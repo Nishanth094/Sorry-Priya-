@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sorry Priya</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#24123a}
+  canvas{display:block;width:100%;height:100%}
+  p{position:fixed;left:0;right:0;bottom:max(24px,env(safe-area-inset-bottom));margin:0;text-align:center;color:#ffd9a0;font:22px Georgia,serif;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<p id="line"></p>
+<script>
+const WORDS = ["Sorry Priya","माफ़ कर दो प्रिया","క్షమించు ప్రియా","மன்னித்துவிடு ப்ரியா","ಕ್ಷಮಿಸು ಪ್ರಿಯಾ","ക്ഷമിക്കണം പ്രിയ","Perdóname Priya","Pardon Priya","미안해 프리야","ごめんね プリヤ"];
+const c=document.getElementById('c'), g=c.getContext('2d'), line=document.getElementById('line');
+const N=700;
+let W,H,shapes,t0=performance.now();
+
+// Pre-draw the emoji once so hundreds of copies stay smooth
+const face=document.createElement('canvas'); face.width=face.height=128;
+const f=face.getContext('2d');
+f.font='104px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+f.textAlign='center'; f.textBaseline='middle'; f.fillText('🥺',64,70);
+
+// Turn a drawing into N target points
+function sample(draw){
+  const o=document.createElement('canvas'); o.width=W; o.height=H;
+  const x=o.getContext('2d',{willReadFrequently:true});
+  x.fillStyle=x.strokeStyle='#fff'; x.textAlign='center'; x.textBaseline='middle';
+  draw(x);
+  const d=x.getImageData(0,0,W,H).data;
+  let step=3, pts;
+  do{
+    pts=[]; step++;
+    for(let j=0;j<H;j+=step) for(let i=0;i<W;i+=step)
+      if(d[(j*W+i)*4+3]>128) pts.push([i,j]);
+  }while(pts.length>N);
+  return {pts,size:step*1.5};
+}
+
+function build(){
+  W=innerWidth; H=innerHeight;
+  const r=Math.min(devicePixelRatio,2);
+  c.width=W*r; c.height=H*r; g.setTransform(r,0,0,r,0,0);
+  const s=Math.min(W,H*.7);
+  shapes=[
+    sample(x=>{ x.font=`900 ${s*.27}px Arial`;
+      x.fillText('SORRY',W/2,H/2-s*.17,W*.94);
+      x.fillText('PRIYA',W/2,H/2+s*.17,W*.94); }),
+    sample(x=>{ const k=s/36; x.beginPath();   // heart
+      for(let a=0;a<6.3;a+=.05){
+        const px=16*Math.sin(a)**3, py=13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a);
+        x.lineTo(W/2+px*k,H/2-py*k);
+      } x.fill(); })
+  ];
+}
+addEventListener('resize',build); build();
+addEventListener('pointerdown',()=>t0=performance.now());
+
+const dots=Array.from({length:N},()=>({x:Math.random()*innerWidth,y:-Math.random()*innerHeight,p:Math.random()*6.28,v:.03+Math.random()*.06}));
+
+function frame(now){
+  const t=(now-t0)/1000;
+  const shape=shapes[Math.floor(t/5)%shapes.length];
+  g.clearRect(0,0,W,H);
+  dots.forEach((d,i)=>{
+    const on=i<shape.pts.length;
+    const [tx,ty]=on?shape.pts[i]:[(Math.sin(d.p*7)*.5+.5)*W,(Math.cos(d.p*3)*.5+.5)*H];
+    d.x+=(tx-d.x)*d.v; d.y+=(ty-d.y)*d.v;
+    const z=shape.size*(on?1+.12*Math.sin(t*4+d.p):.6);
+    g.globalAlpha=on?1:.25;
+    g.drawImage(face,d.x-z/2,d.y-z/2+Math.sin(t*2+d.p)*2,z,z);
+  });
+  g.globalAlpha=1;
+  // one big pleading face bobbing on top
+  const b=Math.min(W,H)*.22, y=H*.13+Math.sin(t*2)*8;
+  g.drawImage(face,W/2-b/2,y-b/2,b,b);
+  line.textContent=WORDS[Math.floor(t)%WORDS.length];
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
